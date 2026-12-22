@@ -83,7 +83,6 @@ function openStorage(config: StorageConfig): Storage {
   return { config, client: new GcsClient(endpoint, credentials, http) };
 }
 
-/** Finds the storage that the `storage` argument of an interface call names. */
 export function getStorage(name?: string): Storage {
   if (!storages) throw new Error("Module config is not initialized");
   if (!name) return storages.default;

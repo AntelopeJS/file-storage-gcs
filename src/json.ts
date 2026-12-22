@@ -10,7 +10,6 @@ function isNumber(value: unknown): value is number {
   return typeof value === "number";
 }
 
-/** Reads the fields of a JSON object that a Google API answered. */
 export class JsonObject {
   private constructor(readonly fields: ReadonlyMap<string, unknown>) {}
 
@@ -60,13 +59,11 @@ export class JsonObject {
     return Array.isArray(value) ? value.filter(isString) : [];
   }
 
-  /** Lets `JSON.stringify` write the object back whole. */
   toJSON() {
     return Object.fromEntries(this.fields);
   }
 
-  /** The object as a map of its text fields. */
-  toStrings(): Map<string, string> {
+  textFields(): Map<string, string> {
     return new Map(
       [...this.fields].flatMap(([name, value]) =>
         isString(value) ? [[name, value]] : [],

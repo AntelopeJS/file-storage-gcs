@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import { JsonObject } from "../../json";
 import { Refusal } from "./exchange";
 
-/** The bytes of an object, produced on demand so a large one holds no memory. */
 export interface Content {
   size: number;
   md5Hash?: string;
@@ -18,11 +17,7 @@ const PropertyNames = [
   "contentType",
 ];
 
-/**
- * The editable metadata of an object, under the names of the JSON API.
- *
- * @see https://cloud.google.com/storage/docs/metadata#editable
- */
+/** @see https://cloud.google.com/storage/docs/metadata#editable */
 export interface Properties {
   fixed: ReadonlyMap<string, string>;
   custom: ReadonlyMap<string, string>;
@@ -31,11 +26,11 @@ export interface Properties {
 export function toProperties(resource: JsonObject): Properties {
   return {
     fixed: new Map(
-      [...resource.toStrings()].filter(([name]) =>
+      [...resource.textFields()].filter(([name]) =>
         PropertyNames.includes(name),
       ),
     ),
-    custom: resource.object("metadata")?.toStrings() ?? new Map(),
+    custom: resource.object("metadata")?.textFields() ?? new Map(),
   };
 }
 
@@ -65,11 +60,7 @@ export function repeated(chunk: Buffer, count: number): Content {
 
 let lastGeneration = 0;
 
-/**
- * A new generation for each write, such as `1360044097835000`.
- *
- * @see https://cloud.google.com/storage/docs/metadata#generation-number
- */
+/** @see https://cloud.google.com/storage/docs/metadata#generation-number */
 function nextGeneration(): string {
   lastGeneration = Math.max(lastGeneration + 1, Date.now() * 1000);
   return String(lastGeneration);
@@ -91,10 +82,8 @@ function checkGeneration(
 }
 
 interface BucketOptions {
-  /** Whether `allUsers` may read objects, through an IAM binding. */
   publicRead?: boolean;
   publicAccessPrevention?: "enforced" | "inherited";
-  /** Rules of the bucket, in the JSON of a bucket resource. */
   lifecycle?: string;
 }
 

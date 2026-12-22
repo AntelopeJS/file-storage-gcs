@@ -14,10 +14,8 @@ const MaxExpiration = 604_800;
 const EarlyUse = 15 * 60;
 const MillisecondsPerSecond = 1000;
 
-/** Characters a resource path must percent-encode. */
 const ReservedCharacters = /[?=!#$&'()*+,:;@[\]"]/;
 
-/** Extension headers that a signed URL must list, all but this one. */
 const OptionalExtension = "x-goog-content-sha256";
 
 export function isSigned(request: Received): boolean {
@@ -85,11 +83,7 @@ function canonicalRequest(request: Received, signed: string[]): string {
   ].join("\n");
 }
 
-/**
- * Checks a V4 signed URL against the request that carries it.
- *
- * @see https://cloud.google.com/storage/docs/access-control/signed-urls
- */
+/** @see https://cloud.google.com/storage/docs/access-control/signed-urls */
 export function checkSignature(
   request: Received,
   keys: ReadonlyMap<string, KeyObject>,

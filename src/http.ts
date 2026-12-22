@@ -11,12 +11,10 @@ const FirstServerErrorStatus = 500;
 const RetryableClientStatuses = new Set([408, 429]);
 const ErrorBodyLimit = 500;
 
-/** The slowest upload a deadline allows for, in bytes per second. */
-const SlowestUploadRate = 256 * 1024;
+const SlowestUploadBytesPerSecond = 256 * 1024;
 
 export interface HttpRequest {
   method: "DELETE" | "GET" | "PATCH" | "POST" | "PUT";
-  /** Scheme, host and port, such as `https://storage.googleapis.com`. */
   origin: string;
   /** Percent-encoded path and query, sent as written. */
   path: string;
@@ -24,7 +22,6 @@ export interface HttpRequest {
   body?: string | Uint8Array;
 }
 
-/** An answer outside the 2xx range. */
 export class HttpError extends Error {
   constructor(
     request: HttpRequest,
@@ -170,7 +167,7 @@ export class HttpClient {
   }
 
   #deadline({ body }: HttpRequest): number {
-    const uploadTime = (body?.length ?? 0) / SlowestUploadRate;
+    const uploadTime = (body?.length ?? 0) / SlowestUploadBytesPerSecond;
     return this.#timeout + uploadTime * MillisecondsPerSecond;
   }
 

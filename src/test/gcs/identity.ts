@@ -34,11 +34,8 @@ function createAccount(name: string): Account {
   return { email, ...generateKeyPairSync("rsa", { modulusLength: 2048 }) };
 }
 
-/** The accounts, tokens and signatures behind the stand-in. */
 export class Identity {
-  /** The account whose key the module is given. */
   readonly keyAccount = createAccount("key");
-  /** The account a workload runs as, whose key never leaves the IAM API. */
   readonly workloadAccount = createAccount("workload");
   readonly publicKeys = new Map(
     [this.keyAccount, this.workloadAccount].map((account) => [
@@ -46,7 +43,6 @@ export class Identity {
       account.publicKey,
     ]),
   );
-  /** The token of an identity provider that the project federates with. */
   readonly subjectToken = randomUUID();
   readonly #tokens = new Set<string>();
 

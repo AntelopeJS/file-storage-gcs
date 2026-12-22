@@ -8,14 +8,9 @@ import { encodeKey, encodeSegment, signUrl } from "./signed-url";
 const NotFound = 404;
 const JsonHeaders = { "Content-Type": "application/json" };
 
-/** Accepts an operation only while no live object has the name. */
 const NoLiveObject = "0";
 
-/**
- * The precondition of the XML API that makes a write create-only.
- *
- * @see https://cloud.google.com/storage/docs/request-preconditions
- */
+/** @see https://cloud.google.com/storage/docs/request-preconditions */
 export const CreateOnlyHeaders = {
   "x-goog-if-generation-match": NoLiveObject,
 };
@@ -30,11 +25,7 @@ export interface ObjectProperties {
   metadata: ReadonlyMap<string, string>;
 }
 
-/**
- * The fields the module reads from an object resource.
- *
- * @see https://cloud.google.com/storage/docs/json_api/v1/objects
- */
+/** @see https://cloud.google.com/storage/docs/json_api/v1/objects */
 export interface StoredObject extends ObjectProperties {
   generation: string;
   size: string;
@@ -74,7 +65,7 @@ function toStoredObject(resource: JsonObject): StoredObject {
     contentEncoding: resource.string("contentEncoding"),
     contentLanguage: resource.string("contentLanguage"),
     contentType: resource.string("contentType"),
-    metadata: resource.object("metadata")?.toStrings() ?? new Map(),
+    metadata: resource.object("metadata")?.textFields() ?? new Map(),
   };
 }
 
@@ -112,7 +103,6 @@ async function unlessMissing<T>(work: Promise<T>): Promise<T | undefined> {
   }
 }
 
-/** The Cloud Storage calls of one configured storage. */
 export class GcsClient {
   constructor(
     private readonly endpoint: string,
@@ -138,7 +128,6 @@ export class GcsClient {
     );
   }
 
-  /** Uploads through the XML API, which takes the headers of a signed upload. */
   async create(
     address: ObjectAddress,
     body: Uint8Array,

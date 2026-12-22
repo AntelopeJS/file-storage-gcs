@@ -10,10 +10,8 @@ export const PrivateBucket = "private-bucket";
 export const PublicStorage = "public-assets";
 export const PrivateStorage = "private-files";
 
-/** The storage the tests run against. */
 export interface Backend {
   config: Config;
-  /** Absent when the tests run against real buckets. */
   standIn?: GcsStandIn;
   close: () => Promise<void>;
 }
@@ -52,7 +50,6 @@ function configFor(
   };
 }
 
-/** Starts a stand-in with one public and one private bucket. */
 export async function openStandIn(): Promise<
   Backend & { standIn: GcsStandIn }
 > {
@@ -81,10 +78,6 @@ export async function openStandIn(): Promise<
   };
 }
 
-/**
- * Uses the real buckets that the environment names, with the application
- * default credentials, and the stand-in when it names none.
- */
 export async function openBackend(): Promise<Backend> {
   const publicBucket = process.env[PublicBucketVariable];
   const privateBucket = process.env[PrivateBucketVariable];

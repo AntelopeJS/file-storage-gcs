@@ -19,7 +19,6 @@ export interface PromotionTarget {
   destinationKey: string;
 }
 
-/** Replaces the reserved fields of metadata by the origin of the object. */
 function withOrigin(
   metadata: ReadonlyMap<string, string>,
   value: string,
@@ -28,8 +27,7 @@ function withOrigin(
   return new Map([...fields, [OriginKey, value]]);
 }
 
-/** Marks the metadata of an upload as not promoted, whatever it claimed. */
-export function uploadMetadata(
+export function unpromotedMetadata(
   metadata: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, string> {
   return withOrigin(metadata, UnpromotedOrigin);

@@ -11,13 +11,10 @@ const DefaultTokenUri = "https://oauth2.googleapis.com/token";
 const JwtBearerGrant = "urn:ietf:params:oauth:grant-type:jwt-bearer";
 const AssertionLifetime = 3600;
 
-/** Seconds before its expiry when a token is replaced. */
-const TokenRefreshMargin = 300;
+const TokenRefreshMarginSeconds = 300;
 
-/** Reads and writes objects and buckets; IAM decides which ones. */
 const StorageScope = "https://www.googleapis.com/auth/devstorage.full_control";
 
-/** Covers Cloud Storage and the `signBlob` method of the IAM API. */
 const CloudPlatformScope = "https://www.googleapis.com/auth/cloud-platform";
 
 /**
@@ -26,7 +23,6 @@ const CloudPlatformScope = "https://www.googleapis.com/auth/cloud-platform";
  */
 const UnusedProject = "unused";
 
-/** The fields of a service account key file that the module needs. */
 export interface ServiceAccountKey {
   /** `client_email` of the key file. */
   clientEmail: string;
@@ -36,7 +32,6 @@ export interface ServiceAccountKey {
   tokenUri?: string;
 }
 
-/** The service account that signs URLs. */
 export interface Signer {
   email: string;
   /** Resolves to the hex RSA-SHA256 signature of `message`. */
@@ -44,7 +39,6 @@ export interface Signer {
 }
 
 export interface Credentials {
-  /** Headers that authenticate a request to a Google API. */
   authorization: () => Promise<Record<string, string>>;
   signer: () => Promise<Signer>;
 }
@@ -106,7 +100,8 @@ export function serviceAccountCredentials(
     const granted = JsonObject.parse(answer);
     const lifetime = granted.number("expires_in") ?? 0;
     refreshAt =
-      Date.now() + (lifetime - TokenRefreshMargin) * MillisecondsPerSecond;
+      Date.now() +
+      (lifetime - TokenRefreshMarginSeconds) * MillisecondsPerSecond;
     return granted.requiredString("access_token");
   }
 

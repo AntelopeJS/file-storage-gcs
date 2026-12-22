@@ -20,18 +20,18 @@ const LargeSize = 1024 * Mebibyte;
 const MemoryBound = 32 * Mebibyte;
 const Attempts = 3;
 
-/** Seconds, short so that the tests reach it. */
-const RequestTimeout = 0.2;
+const RequestTimeoutSeconds = 0.2;
 
-/** Three tries and the two pauses between them, with room for a busy machine. */
-const TotalBound = 4000;
+const TotalBoundMilliseconds = 4000;
 
 let backend: Awaited<ReturnType<typeof openStandIn>>;
 
 before(async () => {
   backend = await openStandIn();
   const { default: storage } = backend.config;
-  await construct({ default: { ...storage, requestTimeout: RequestTimeout } });
+  await construct({
+    default: { ...storage, requestTimeout: RequestTimeoutSeconds },
+  });
 });
 afterEach(() => {
   backend.standIn.fault = () => undefined;
@@ -54,7 +54,7 @@ async function rejectsInTime<T>(
 ): Promise<void> {
   const start = performance.now();
   await assert.rejects(run, reason);
-  assert.ok(performance.now() - start < TotalBound);
+  assert.ok(performance.now() - start < TotalBoundMilliseconds);
 }
 
 void test("sequential calls share one connection", async () => {
@@ -121,7 +121,7 @@ void test("a large file streams with bounded memory", async () => {
   assert.equal(size, LargeSize);
 
   await delay(100);
-  const sentWhileUnread = standIn.sentBytes;
+  const sentWhileUnread = standIn.streamedBytes;
   assert.ok(sentWhileUnread < MemoryBound, `${sentWhileUnread} bytes sent`);
 
   const before = process.memoryUsage().arrayBuffers;
@@ -140,9 +140,9 @@ void test("promoting a large file moves no byte through the module", async () =>
   const { standIn } = backend;
   const staged = `__staging__/${LargeKey}.promoted`;
   seed(staged, repeated(Buffer.alloc(65_536, 7), LargeSize / 65_536));
-  const sent = standIn.sentBytes;
+  const sent = standIn.streamedBytes;
   const { resourceKey } = await PromoteFile(staged);
-  assert.equal(standIn.sentBytes, sent);
+  assert.equal(standIn.streamedBytes, sent);
   assert.equal((await GetFileMetadata(resourceKey)).size, LargeSize);
 });
 
@@ -158,7 +158,7 @@ void test("a body that stops arriving fails instead of hanging", async () => {
 void test("a reader slower than the timeout still gets the whole file", async () => {
   seed("slowly-read.bin", repeated(Buffer.alloc(65_536), 64));
   const { body } = await ReadFile("slowly-read.bin");
-  await delay(RequestTimeout * 1000 * 4);
+  await delay(RequestTimeoutSeconds * 1000 * 4);
   let received = 0;
   body.on("data", (chunk: Buffer) => {
     received += chunk.byteLength;

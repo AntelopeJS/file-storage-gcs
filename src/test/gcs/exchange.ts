@@ -1,6 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-/** An answer the stand-in gives: a text, or chunks sent with backpressure. */
 export interface Answer {
   status: number;
   headers?: Record<string, string>;
@@ -8,18 +7,15 @@ export interface Answer {
   chunks?: Iterable<Buffer>;
 }
 
-/** A refusal, thrown from wherever the stand-in finds the reason for it. */
 export class Refusal extends Error {
   constructor(
     readonly status: number,
-    /** `Code` of the XML API or `reason` of the JSON API. */
     readonly code: string,
   ) {
     super(code);
   }
 }
 
-/** A request whose body has arrived in full. */
 export interface Received {
   method: string;
   /** Path as sent, still percent-encoded. */
@@ -73,7 +69,6 @@ function drained(response: ServerResponse): Promise<void> {
   });
 }
 
-/** Sends an answer and stops when the client goes away. */
 export async function sendAnswer(
   response: ServerResponse,
   { status, headers = {}, text = "", chunks }: Answer,

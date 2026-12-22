@@ -29,20 +29,15 @@ export function normalizeMetadataKeys(
   return normalized;
 }
 
-/**
- * Writes a value as an RFC 2047 encoded word when a header cannot carry it
- * unchanged, such as a filename with an accent.
- *
- * @see https://cloud.google.com/storage/docs/metadata#editable
- */
-function encodeValue(value: string): string {
+/** @see https://cloud.google.com/storage/docs/metadata#editable */
+function encodeHeaderValue(value: string): string {
   return value === "" ||
     (PlainValue.test(value) && !value.startsWith(EncodedPrefix))
     ? value
     : `${EncodedPrefix}${Buffer.from(value).toString("base64")}${EncodedSuffix}`;
 }
 
-function decodeValue(value: string): string {
+function decodeHeaderValue(value: string): string {
   return value.startsWith(EncodedPrefix) && value.endsWith(EncodedSuffix)
     ? Buffer.from(
         value.slice(EncodedPrefix.length, -EncodedSuffix.length),
@@ -51,23 +46,21 @@ function decodeValue(value: string): string {
     : value;
 }
 
-/** Turns metadata into the headers that store it on an upload. */
 export function metadataHeaders(
   metadata: ReadonlyMap<string, string>,
 ): Record<string, string> {
   return Object.fromEntries(
     [...metadata].map(([key, value]) => [
       `${MetadataHeaderPrefix}${key}`,
-      encodeValue(value),
+      encodeHeaderValue(value),
     ]),
   );
 }
 
-/** Reads back what {@link metadataHeaders} stored. */
 export function readMetadata(
   stored: ReadonlyMap<string, string>,
 ): Record<string, string> {
   return Object.fromEntries(
-    [...stored].map(([key, value]) => [key, decodeValue(value)]),
+    [...stored].map(([key, value]) => [key, decodeHeaderValue(value)]),
   );
 }

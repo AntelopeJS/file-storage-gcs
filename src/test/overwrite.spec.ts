@@ -50,14 +50,16 @@ after(async () => {
   await backend.close();
 });
 
-/** The stand-in, for a case that must interfere with a request; skips without it. */
-function requireStandIn(context: TestContext): GcsStandIn | undefined {
+function standInOrSkip(context: TestContext): GcsStandIn | undefined {
   if (!backend.standIn) context.skip("needs the stand-in");
   return backend.standIn;
 }
 
-/** Lets another writer create the object just before a request takes effect. */
-function winRace(standIn: GcsStandIn, method: string, keyOf: RegExp): void {
+function createRivalBefore(
+  standIn: GcsStandIn,
+  method: string,
+  keyOf: RegExp,
+): void {
   standIn.fault = ({ method: actual, path }) => {
     const key = keyOf.exec(path)?.[1];
     if (actual === method && key !== undefined)
@@ -149,9 +151,9 @@ void test("concurrent server writes to one key have a single winner", async () =
 });
 
 void test("WriteFile loses a race without overwriting", async (context) => {
-  const standIn = requireStandIn(context);
+  const standIn = standInOrSkip(context);
   if (!standIn) return;
-  winRace(standIn, "PUT", /^\/private-bucket\/(.+)$/);
+  createRivalBefore(standIn, "PUT", /^\/private-bucket\/(.+)$/);
   let key = "";
   await assert.rejects(
     WriteFile(Request, Buffer.from(Original)),
@@ -165,10 +167,14 @@ void test("WriteFile loses a race without overwriting", async (context) => {
 });
 
 void test("PromoteFile loses a race without overwriting or removing the source", async (context) => {
-  const standIn = requireStandIn(context);
+  const standIn = standInOrSkip(context);
   if (!standIn) return;
   const staged = await stagedFile();
-  winRace(standIn, "POST", /\/rewriteTo\/b\/private-bucket\/o\/(.+)$/);
+  createRivalBefore(
+    standIn,
+    "POST",
+    /\/rewriteTo\/b\/private-bucket\/o\/(.+)$/,
+  );
   await assert.rejects(PromoteFile(staged), FileConflictError);
   assert.equal(await read(stripStagingPrefix(staged)), Replacement);
   assert.equal(await read(staged), Original);
@@ -189,7 +195,7 @@ void test("concurrent promotions of one file publish it once", async () => {
 });
 
 void test("a write whose answer is lost succeeds once its object is there", async (context) => {
-  const standIn = requireStandIn(context);
+  const standIn = standInOrSkip(context);
   if (!standIn) return;
   const uploads: string[] = [];
   standIn.fault = ({ method, path }) => {
@@ -204,7 +210,7 @@ void test("a write whose answer is lost succeeds once its object is there", asyn
 });
 
 void test("a promotion whose answer is lost is recognised by its origin", async (context) => {
-  const standIn = requireStandIn(context);
+  const standIn = standInOrSkip(context);
   if (!standIn) return;
   const staged = await stagedFile();
   let isLost = false;
@@ -220,7 +226,7 @@ void test("a promotion whose answer is lost is recognised by its origin", async 
 });
 
 void test("a promotion that fails keeps the source and can be retried", async (context) => {
-  const standIn = requireStandIn(context);
+  const standIn = standInOrSkip(context);
   if (!standIn) return;
   const staged = await stagedFile();
   standIn.fault = ({ path }) =>
@@ -234,7 +240,7 @@ void test("a promotion that fails keeps the source and can be retried", async (c
 });
 
 void test("a promotion that takes several rewrite calls completes", async (context) => {
-  const standIn = requireStandIn(context);
+  const standIn = standInOrSkip(context);
   if (!standIn) return;
   const staged = await stagedFile();
   standIn.rewriteCalls = 3;

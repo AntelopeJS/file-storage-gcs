@@ -33,18 +33,13 @@ interface Candidate {
 }
 
 interface Sample {
-  /** Operations per second. */
-  rate: number;
-  /** Milliseconds of processor time this process spent per operation. */
-  clientCpu: number;
-  /** Share of one core the stand-in used; near 1, it is the limit. */
-  serverLoad: number;
+  operationsPerSecond: number;
+  clientCpuMilliseconds: number;
+  standInCores: number;
   connections: number;
-  /** Milliseconds each operation took, sorted. */
   latencies: number[];
 }
 
-/** The stand-in in its own process, so it takes no time from the client. */
 class Server {
   private constructor(
     private readonly child: ChildProcess,
@@ -64,10 +59,9 @@ class Server {
     );
   }
 
-  /** Counts since the last call, which also drops the uploaded objects. */
-  async collect() {
+  async collectAndReset() {
     const answer = answerOf(this.child);
-    this.child.send("collect");
+    this.child.send("collectAndReset");
     const counts = await answer;
     return {
       requests: counts.number("requests") ?? 0,
@@ -148,7 +142,6 @@ function moduleClient(
   };
 }
 
-/** The requests of the module, sent with the `fetch` of Node.js. */
 function fetchClient(origin: string, credentials: Credentials): Candidate {
   const send = async (
     path: string,
@@ -186,7 +179,6 @@ function fetchClient(origin: string, credentials: Credentials): Candidate {
   };
 }
 
-/** Google's client, without the resumable session and checksum it may skip. */
 function officialClient(origin: string, token: string): Candidate {
   const authClient = new OAuth2Client();
   authClient.setCredentials({
@@ -216,7 +208,6 @@ function officialClient(origin: string, token: string): Candidate {
   };
 }
 
-/** Opens a connection for each request and closes it after the answer. */
 function withoutReuse(origin: string, credentials: Credentials): Candidate {
   const alone =
     (pick: (candidate: Candidate) => (key: string) => Promise<void>) =>
@@ -235,7 +226,6 @@ function withoutReuse(origin: string, credentials: Credentials): Candidate {
   };
 }
 
-/** Lets at most `limit` calls run at once, as a cap on sockets would. */
 function capped(candidate: Candidate, limit: number): Candidate {
   let free = limit;
   const waiting: (() => void)[] = [];
@@ -261,7 +251,7 @@ async function measure(
   operations: number,
   callers: number,
 ): Promise<Sample & { created: number; requests: number }> {
-  await server.collect();
+  await server.collectAndReset();
   const latencies: number[] = [];
   let left = operations;
   const cpu = cpuMilliseconds();
@@ -276,15 +266,15 @@ async function measure(
     }),
   );
   const elapsed = performance.now() - start;
-  const clientCpu = (cpuMilliseconds() - cpu) / operations;
-  const counts = await server.collect();
+  const clientCpuMilliseconds = (cpuMilliseconds() - cpu) / operations;
+  const counts = await server.collectAndReset();
   assert.equal(latencies.length, operations);
   assert.equal(counts.requests, operations, "one request per operation");
   return {
     ...counts,
-    rate: (operations * 1000) / elapsed,
-    clientCpu,
-    serverLoad: counts.cpu / elapsed,
+    operationsPerSecond: (operations * 1000) / elapsed,
+    clientCpuMilliseconds,
+    standInCores: counts.cpu / elapsed,
     latencies: latencies.sort((a, b) => a - b),
   };
 }
@@ -303,7 +293,6 @@ async function drain(candidate: Candidate): Promise<void> {
   assert.equal(received, LargeSize);
 }
 
-/** Runs the sides in turn, drops a first round, and keeps every sample. */
 async function alternate(
   sides: ReadonlyMap<string, () => Promise<Sample>>,
 ): Promise<Map<string, Sample[]>> {
@@ -377,9 +366,17 @@ async function compareClients(
       rows.push([
         operation,
         name,
-        spread(samples, ({ clientCpu }) => clientCpu, 3),
-        spread(samples, ({ rate }) => rate, count < 10 ? 1 : 0),
-        spread(samples, ({ serverLoad }) => serverLoad, 2),
+        spread(
+          samples,
+          ({ clientCpuMilliseconds }) => clientCpuMilliseconds,
+          3,
+        ),
+        spread(
+          samples,
+          ({ operationsPerSecond }) => operationsPerSecond,
+          count < 10 ? 1 : 0,
+        ),
+        spread(samples, ({ standInCores }) => standInCores, 2),
         spread(samples, ({ connections }) => connections),
       ]);
   }
@@ -414,7 +411,11 @@ async function compareReuse(
         String(callers),
         name,
         spread(samples, ({ latencies }) => quantile(latencies, 0.5), 2),
-        spread(samples, ({ clientCpu }) => clientCpu, 3),
+        spread(
+          samples,
+          ({ clientCpuMilliseconds }) => clientCpuMilliseconds,
+          3,
+        ),
         spread(samples, ({ connections }) => connections),
       ]);
   }
@@ -452,7 +453,7 @@ async function compareConcurrency(
         name,
         spread(samples, ({ latencies }) => quantile(latencies, 0.5)),
         spread(samples, ({ latencies }) => quantile(latencies, 0.99)),
-        spread(samples, ({ rate }) => rate),
+        spread(samples, ({ operationsPerSecond }) => operationsPerSecond),
       ]);
   }
   print(

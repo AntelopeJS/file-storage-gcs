@@ -123,10 +123,6 @@ function checkContentLength(request: Received): void {
 }
 
 /**
- * A local Cloud Storage with the IAM, OAuth and metadata endpoints the module
- * calls. Each behaviour links the page of Google's documentation it follows.
- * It is not a proof of what a real bucket does.
- *
  * `If-None-Match` on a write is ignored, because Google documents that header
  * for reads only.
  *
@@ -135,19 +131,15 @@ function checkContentLength(request: Received): void {
 export class GcsStandIn {
   readonly identity = new Identity();
   readonly buckets = new Map<string, StandInBucket>();
-  /** `<method> <path>` of each request, in order of arrival. */
   readonly requests: string[] = [];
-  /** Connections accepted since the start. */
   connections = 0;
-  /** Bytes of streamed content handed to the network so far. */
-  sentBytes = 0;
+  streamedBytes = 0;
   /**
    * Calls a rewrite needs, above 1 as when the storage class changes.
    *
    * @see https://cloud.google.com/storage/docs/json_api/v1/objects/rewrite
    */
   rewriteCalls = 1;
-  /** Chooses a fault for a request, after it arrived and before it is handled. */
   fault: (request: Received) => Fault | undefined = () => undefined;
   origin = "";
   readonly #latency: number;
@@ -205,7 +197,7 @@ export class GcsStandIn {
       response,
       isStalled ? firstChunk(answer) : answer,
       (sent) => {
-        this.sentBytes += sent;
+        this.streamedBytes += sent;
       },
       isStalled,
     );
@@ -306,11 +298,7 @@ export class GcsStandIn {
     return jsonAnswer(JSON.stringify(bucket.resource));
   }
 
-  /**
-   * The multipart upload of the JSON API, which the official client sends.
-   *
-   * @see https://cloud.google.com/storage/docs/uploading-objects#rest-upload-objects
-   */
+  /** @see https://cloud.google.com/storage/docs/uploading-objects#rest-upload-objects */
   #insert(bucket: StandInBucket, request: Received): Answer {
     const { body, parameters } = request;
     const boundary = /boundary="?([^";]+)/.exec(

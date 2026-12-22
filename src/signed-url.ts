@@ -9,7 +9,6 @@ const DateLength = "YYYYMMDD".length;
 
 export interface SignedRequest {
   method: "GET" | "PUT";
-  /** Scheme, host and port of the XML API. */
   origin: string;
   /** Percent-encoded path of the object. */
   path: string;

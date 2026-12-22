@@ -33,7 +33,7 @@ import {
   readMetadata,
 } from "./metadata";
 import { assertPrivateBucket } from "./private-bucket";
-import { promote, uploadMetadata } from "./promotion";
+import { promote, unpromotedMetadata } from "./promotion";
 
 const NotFound = 404;
 const PreconditionFailed = 412;
@@ -123,7 +123,7 @@ function buildObjectHeaders(request: UploadRequest) {
   return {
     "Content-Type": request.mimetype,
     ...metadataHeaders(
-      uploadMetadata(
+      unpromotedMetadata(
         new Map([
           ["filename", request.filename],
           ...normalizeMetadataKeys(request.metadata),
@@ -142,7 +142,6 @@ function buildPublicReadUrl(
   return `${config.publicUrl.replace(/\/$/, "")}/${encodeKey(resourceKey)}`;
 }
 
-/** Whether a conflict comes from an earlier try whose answer was lost. */
 async function isOwnWrite(
   target: LocatedObject,
   body: Uint8Array,

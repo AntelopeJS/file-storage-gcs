@@ -48,7 +48,6 @@ after(async () => {
   await backend.close();
 });
 
-/** Reopens the module without a key, so it finds the credentials around it. */
 async function withoutKey(options: Partial<StorageConfig> = {}) {
   const { serviceAccountKey: _, ...storage } = backend.config.default;
   destroy();

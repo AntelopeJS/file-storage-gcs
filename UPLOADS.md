@@ -63,7 +63,7 @@ Uploads send metadata as `x-goog-meta-` headers, whose names ignore case. The mo
 
 HTTP headers hold ASCII text only. The module stores any other value, such as the filename `résumé.pdf`, as an RFC 2047 encoded word, and decodes it in `GetFileMetadata`. Other tools show the encoded form, such as `=?UTF-8?B?csOpc3Vtw6kucGRm?=`.
 
-`ReadFile` returns the bytes as stored. It asks Cloud Storage not to decompress a file uploaded with `Content-Encoding: gzip`, so the size always matches the bytes.
+`ReadFile` returns the bytes as stored. It asks Cloud Storage not to decompress a file uploaded with `Content-Encoding: gzip`, so the size matches the bytes. Google documents [one exception](https://cloud.google.com/storage/docs/transcoding): a file stored with both `Content-Encoding: gzip` and a compressed `Content-Type`, such as `application/gzip`, loses its outer gzip layer anyway, unless its `Cache-Control` holds `no-transform`. `ReadFile` then reports a size of 0. The module never stores a file that way.
 
 ## CORS for browser uploads
 
