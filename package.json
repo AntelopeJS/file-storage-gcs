@@ -1,6 +1,6 @@
 {
   "name": "@antelopejs/file-storage-gcs",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Google Cloud Storage module for AntelopeJS, implementing the File Storage interface with V4 signed URLs",
   "keywords": [
     "antelopejs",
@@ -29,6 +29,7 @@
     "provenance": true
   },
   "scripts": {
+    "bench": "pnpm run build && node dist/test/bench.js",
     "build": "rimraf dist && tsc --skipLibCheck",
     "format": "oxfmt .",
     "lint:fix": "oxlint --fix",
@@ -75,7 +76,7 @@
     "implements": [
       "@antelopejs/interface-file-storage"
     ],
-    "test": "src/test/antelope.test.ts",
+    "test": "src/test/conformance/antelope.test.ts",
     "docs": {
       "standard": true
     }
