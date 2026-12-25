@@ -141,6 +141,7 @@ The client sends the file with `PUT upload.uploadUrl` and every header of `uploa
 
 - Upload URLs sign the header `x-goog-if-generation-match: 0`, so an upload never replaces an existing object. The CORS rules of each bucket that clients upload to must allow every header of `upload.headers`.
 - The module stores a private file only in a bucket that itself enforces public access prevention. This applies to `attachmentPrivateBucket`, and to `bucket` when it takes the files that are private by default.
+- A file is served with the MIME type that its upload declared. Serve `publicUrl` from a domain of its own, outside the site of the application, and pass `allowedMimetypes` with only the types that you expect.
 - Uploads store metadata keys in lowercase, so `GetFileMetadata` returns `tenantid` for an upload sent with `tenantId`. Two keys that differ only by case make the upload throw.
 
 [UPLOADS.md](UPLOADS.md) details these guarantees. It covers create-only uploads, promotion, privacy and expiry, metadata, and CORS.
