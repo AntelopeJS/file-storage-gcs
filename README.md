@@ -80,19 +80,21 @@ export default defineConfig({
 });
 ```
 
-| Key                       | Description                                                                                                                                                                                                |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bucket`                  | Bucket that holds the files.                                                                                                                                                                               |
-| `attachmentPrivateBucket` | Optional bucket for uploads that request `visibility: "private"`, kept apart from a public `bucket`. Without it, such an upload throws.                                                                    |
-| `publicUrl`               | Optional public origin of `bucket`. A public file is read from `<publicUrl>/<resourceKey>`. Without `publicUrl`, it is read through a signed URL.                                                          |
-| `defaultVisibility`       | Visibility of a file uploaded without one, `"public"` or `"private"`.                                                                                                                                      |
-| `defaultUploadExpiration` | Lifetime of an upload URL, in seconds, 604,800 (7 days) at most.                                                                                                                                           |
-| `defaultReadExpiration`   | Lifetime of a private read URL, in seconds, when the caller sets none. The same limit applies.                                                                                                             |
-| `stagingExpirationDays`   | Optional. At startup, the module puts a lifecycle rule on `bucket` and `attachmentPrivateBucket` that deletes staged files after this many days. Omit it when your infrastructure manages lifecycle rules. |
-| `serviceAccountKey`       | Optional `clientEmail` and `privateKey` of a service account key. Without it, the module uses the [credentials of its environment](#credentials).                                                          |
-| `signingServiceAccount`   | Optional email of the service account that signs URLs, for credentials that name none.                                                                                                                     |
-| `requestTimeout`          | Optional, 30 by default. Seconds that one try of a request may take. A request is tried three times at most. Google asks for at least 30 when a promotion has to copy data.                                |
-| `endpoint`, `iamEndpoint` | Optional origins of the Cloud Storage API and of the IAM Service Account Credentials API, for a private endpoint or a local stand-in.                                                                      |
+In this example, `app-files` is public and holds only the files uploaded with `visibility: "public"`. Every other file of the default storage goes to `app-private-files`.
+
+| Key                       | Description                                                                                                                                                                                                                                                                                              |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bucket`                  | Bucket that holds the public files, and the private ones when the storage has no `attachmentPrivateBucket`.                                                                                                                                                                                              |
+| `attachmentPrivateBucket` | Optional bucket for private files, kept apart from a public `bucket`. It takes the uploads that request `visibility: "private"`, and those that set no visibility when `defaultVisibility` is `"private"`. Without it, a request for `"private"` throws, and a file private by default goes to `bucket`. |
+| `publicUrl`               | Optional public origin of `bucket`. A public file is read from `<publicUrl>/<resourceKey>`. Without `publicUrl`, it is read through a signed URL.                                                                                                                                                        |
+| `defaultVisibility`       | Visibility of a file uploaded without one, `"public"` or `"private"`. With `"private"`, set `attachmentPrivateBucket` or enforce public access prevention on `bucket`. Otherwise, an upload without a visibility throws.                                                                                 |
+| `defaultUploadExpiration` | Lifetime of an upload URL, in seconds, 604,800 (7 days) at most.                                                                                                                                                                                                                                         |
+| `defaultReadExpiration`   | Lifetime of a private read URL, in seconds, when the caller sets none. The same limit applies.                                                                                                                                                                                                           |
+| `stagingExpirationDays`   | Optional. At startup, the module puts a lifecycle rule on `bucket` and `attachmentPrivateBucket` that deletes staged files after this many days. Omit it when your infrastructure manages lifecycle rules.                                                                                               |
+| `serviceAccountKey`       | Optional `clientEmail` and `privateKey` of a service account key. Without it, the module uses the [credentials of its environment](#credentials).                                                                                                                                                        |
+| `signingServiceAccount`   | Optional email of the service account that signs URLs, for credentials that name none.                                                                                                                                                                                                                   |
+| `requestTimeout`          | Optional, 30 by default. Seconds that one try of a request may take. A request is tried three times at most. Google asks for at least 30 when a promotion has to copy data.                                                                                                                              |
+| `endpoint`, `iamEndpoint` | Optional origins of the Cloud Storage API and of the IAM Service Account Credentials API, for a private endpoint or a local stand-in.                                                                                                                                                                    |
 
 Every key except the optional ones is required. `default` holds the main storage. `storages` adds named storages with the same keys, and the `storage` argument of the interface functions selects one. The name `default` is reserved in `storages`, and the module refuses to start with it.
 
@@ -104,12 +106,12 @@ Without `serviceAccountKey`, the module uses the [application default credential
 
 The account needs these permissions:
 
-| Permission                                                                | Needed for                                                            |
-| ------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `storage.objects.create`, `storage.objects.get`, `storage.objects.delete` | Every file operation. The role `roles/storage.objectUser` holds them. |
-| `storage.buckets.get`                                                     | `attachmentPrivateBucket` and `stagingExpirationDays`.                |
-| `storage.buckets.update`                                                  | `stagingExpirationDays`.                                              |
-| `iam.serviceAccounts.signBlob` on the signing account                     | Signing without a key. Grant `roles/iam.serviceAccountTokenCreator`.  |
+| Permission                                                                | Needed for                                                                             |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `storage.objects.create`, `storage.objects.get`, `storage.objects.delete` | Every file operation. The role `roles/storage.objectUser` holds them.                  |
+| `storage.buckets.get`                                                     | `attachmentPrivateBucket`, `defaultVisibility: "private"` and `stagingExpirationDays`. |
+| `storage.buckets.update`                                                  | `stagingExpirationDays`.                                                               |
+| `iam.serviceAccounts.signBlob` on the signing account                     | Signing without a key. Grant `roles/iam.serviceAccountTokenCreator`.                   |
 
 ## Quick start
 
@@ -137,8 +139,9 @@ The client sends the file with `PUT upload.uploadUrl` and every header of `uploa
 
 ## Before deploying
 
-- Upload URLs sign the header `x-goog-if-generation-match: 0`, so an upload never replaces an existing object. The CORS rules of the bucket must allow every header of `upload.headers`.
-- The module refuses `attachmentPrivateBucket` unless the bucket itself enforces public access prevention.
+- Upload URLs sign the header `x-goog-if-generation-match: 0`, so an upload never replaces an existing object. The CORS rules of each bucket that clients upload to must allow every header of `upload.headers`.
+- The module stores a private file only in a bucket that itself enforces public access prevention. This applies to `attachmentPrivateBucket`, and to `bucket` when it takes the files that are private by default.
+- A file is served with the MIME type that its upload declared. Serve `publicUrl` from a domain of its own, outside the site of the application, and pass `allowedMimetypes` with only the types that you expect.
 - Uploads store metadata keys in lowercase, so `GetFileMetadata` returns `tenantid` for an upload sent with `tenantId`. Two keys that differ only by case make the upload throw.
 
 [UPLOADS.md](UPLOADS.md) details these guarantees. It covers create-only uploads, promotion, privacy and expiry, metadata, and CORS.

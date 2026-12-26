@@ -38,16 +38,22 @@ A rewrite inside one bucket completes in one call, unless the default storage cl
 
 ## Private files
 
-A file is private in one of two ways:
+A file is private when its upload requests `visibility: "private"`, or when it sets no visibility and the storage has `defaultVisibility: "private"`. The configuration decides where it goes:
 
-- The storage has `defaultVisibility: "private"`. The operator keeps its `bucket` private, and the module does not check it.
-- The upload requests `visibility: "private"`. The file goes to `attachmentPrivateBucket` under the reserved prefix `__visibility__/private/`, and stays there through staging and promotion.
+| Upload                                             | With `attachmentPrivateBucket`                             | Without it                             |
+| -------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------- |
+| Requests `visibility: "private"`                   | `attachmentPrivateBucket`, under `__visibility__/private/` | Throws.                                |
+| Sets no visibility, and the default is `"private"` | `attachmentPrivateBucket`, under `__visibility__/private/` | `bucket`, under a key without a prefix |
 
-Before it first uses `attachmentPrivateBucket`, the module checks that [public access prevention](https://cloud.google.com/storage/docs/public-access-prevention) is `enforced` on the bucket. The value `inherited` is refused, even when an organization policy enforces the prevention, because the bucket does not report that policy. Enforce it on the bucket itself:
+The file stays in its bucket through staging and promotion. `MoveFile` throws when the source and the destination belong to different buckets.
+
+Before it first stores a private file in a bucket, the module checks that [public access prevention](https://cloud.google.com/storage/docs/public-access-prevention) is `enforced` on that bucket. It checks each bucket once per process, and `attachmentPrivateBucket` before reads too. The value `inherited` is refused, even when an organization policy enforces the prevention, because the bucket does not report that policy. Enforce it on the bucket itself:
 
 ```bash
 gcloud storage buckets update gs://app-private-files --public-access-prevention
 ```
+
+A key without a visibility prefix always belongs to `bucket`. When you add `attachmentPrivateBucket` later, the files already in `bucket` stay there, and the module still reads, promotes, moves, and deletes them without checking `bucket`. They are only as private as `bucket` is. Enforce public access prevention on it, or upload these files again and delete the old ones.
 
 A signed read URL works until it expires, whoever holds it.
 
@@ -67,7 +73,7 @@ HTTP headers hold ASCII text only. The module stores any other value, such as th
 
 ## CORS for browser uploads
 
-The bucket must allow the origin of the application, the `PUT` method, and each header the client sends. List every custom metadata key that your uploads use:
+Each bucket that clients upload to must allow the origin of the application, the `PUT` method, and each header the client sends. List every custom metadata key that your uploads use:
 
 ```json
 [
@@ -87,7 +93,7 @@ The bucket must allow the origin of the application, the `PUT` method, and each 
 ```
 
 ```bash
-gcloud storage buckets update gs://app-files --cors-file=cors.json
+gcloud storage buckets update gs://app-files gs://app-private-files --cors-file=cors.json
 ```
 
 The browser sets `Content-Length` itself.

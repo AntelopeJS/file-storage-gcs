@@ -49,10 +49,13 @@ function normalizePathPrefix(path = ""): string {
   return normalizedPath && `${normalizedPath}/`;
 }
 
-function generateResourceKey(request: UploadRequest): string {
+function generateResourceKey(
+  request: UploadRequest,
+  visibility: Visibility | undefined,
+): string {
   const generatedKey = `${normalizePathPrefix(request.path)}${randomUUID()}${extname(request.filename)}`;
-  const baseKey = request.visibility
-    ? `${VisibilityKeyPrefix}${request.visibility}/${generatedKey}`
+  const baseKey = visibility
+    ? `${VisibilityKeyPrefix}${visibility}/${generatedKey}`
     : generatedKey;
   return request.staging ? toStagedKey(baseKey) : baseKey;
 }
@@ -95,6 +98,30 @@ async function locate(key: string, storage?: string): Promise<LocatedObject> {
     bucket: await bucketForKey(key, config, client),
     key,
   };
+}
+
+/**
+ * Picks the key and the bucket of a new file. The key of a private file names
+ * its visibility when the storage has a private bucket, so a stored key without
+ * one always means the main bucket.
+ */
+async function allocate(
+  request: UploadRequest,
+  storage?: string,
+): Promise<LocatedObject> {
+  const { config } = getStorage(storage);
+  const isPrivate =
+    (request.visibility ?? config.defaultVisibility) === "private";
+  const visibility =
+    isPrivate && config.attachmentPrivateBucket
+      ? "private"
+      : request.visibility;
+  const target = await locate(
+    generateResourceKey(request, visibility),
+    storage,
+  );
+  if (isPrivate) await assertPrivateBucket(target.client, target.bucket);
+  return target;
 }
 
 function validateUploadRequest(
@@ -175,7 +202,7 @@ export namespace internal {
       ...CreateOnlyHeaders,
       "x-goog-content-length-range": `${request.size},${request.size}`,
     };
-    const target = await locate(generateResourceKey(request), storage);
+    const target = await allocate(request, storage);
     const expiresIn = target.config.defaultUploadExpiration;
     const expiresAt = Date.now() + expiresIn * MillisecondsPerSecond;
     return {
@@ -204,7 +231,7 @@ export namespace internal {
         "SIZE_EXCEEDED",
       );
     const headers = buildObjectHeaders(request);
-    const target = await locate(generateResourceKey(request), storage);
+    const target = await allocate(request, storage);
     try {
       await target.client.create(target, body, headers);
     } catch (error) {

@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
+import { text } from "node:stream/consumers";
 import { after, before, test } from "node:test";
 import {
   CreateReadUrl,
   CreateUploadUrl,
+  DeleteFile,
+  FileExists,
   PromoteFile,
+  ReadFile,
   WriteFile,
 } from "@antelopejs/interface-file-storage";
 
-import { construct, destroy } from "../index";
+import { construct, destroy, getStorage } from "../index";
 import {
   openStandIn,
   PrivateBucket,
@@ -24,6 +28,7 @@ const Request = {
   visibility: "private",
   staging: true,
 } as const;
+const { visibility: _visibility, ...DefaultRequest } = Request;
 const Refusals = [401, 403];
 
 let backend: Awaited<ReturnType<typeof openStandIn>>;
@@ -43,22 +48,26 @@ async function statusOf(url: string | URL): Promise<number> {
   return answer.status;
 }
 
-void test("a private file is unreadable without a signature, staged and promoted", async () => {
-  const staged = await WriteFile(Request, Buffer.from(Body));
-  const { url: stagedUrl } = await CreateReadUrl(staged.resourceKey);
-  assert.equal(await (await fetch(stagedUrl)).text(), Body);
-  const { resourceKey } = await PromoteFile(staged.resourceKey);
-  const { url, expiresAt } = await CreateReadUrl(resourceKey);
-  assert.ok(expiresAt);
-  assert.equal(await (await fetch(url)).text(), Body);
+for (const [name, request] of [
+  ["a private file", Request],
+  ["a file private by default", DefaultRequest],
+] as const)
+  void test(`${name} is unreadable without a signature, staged and promoted`, async () => {
+    const staged = await WriteFile(request, Buffer.from(Body));
+    const { url: stagedUrl } = await CreateReadUrl(staged.resourceKey);
+    assert.equal(await (await fetch(stagedUrl)).text(), Body);
+    const { resourceKey } = await PromoteFile(staged.resourceKey);
+    const { url, expiresAt } = await CreateReadUrl(resourceKey);
+    assert.ok(expiresAt);
+    assert.equal(await (await fetch(url)).text(), Body);
 
-  const unsigned = new URL(url);
-  unsigned.search = "";
-  assert.ok(unsigned.pathname.startsWith(`/${PrivateBucket}/`));
-  assert.ok(Refusals.includes(await statusOf(unsigned)));
-  const forged = url.replace(/.$/, (last) => (last === "0" ? "1" : "0"));
-  assert.ok(Refusals.includes(await statusOf(forged)));
-});
+    const unsigned = new URL(url);
+    unsigned.search = "";
+    assert.ok(unsigned.pathname.startsWith(`/${PrivateBucket}/`));
+    assert.ok(Refusals.includes(await statusOf(unsigned)));
+    const forged = url.replace(/.$/, (last) => (last === "0" ? "1" : "0"));
+    assert.ok(Refusals.includes(await statusOf(forged)));
+  });
 
 void test("a read URL opens neither another file nor a write", async () => {
   const first = await WriteFile(Request, Buffer.from(Body));
@@ -107,6 +116,48 @@ void test("a private upload is refused without a private bucket", async (context
     CreateUploadUrl(Request),
     /attachmentPrivateBucket is required/,
   );
+});
+
+void test("a storage with one bucket takes files private by default only while it stays private", async (context) => {
+  const {
+    attachmentPrivateBucket: _,
+    publicUrl: _publicUrl,
+    ...storage
+  } = backend.config.default;
+  context.after(() => construct(backend.config));
+  destroy();
+  await construct({
+    default: storage,
+    storages: { [PrivateStorage]: { ...storage, bucket: PrivateBucket } },
+  });
+  const refusal = /'public-bucket' must enforce public access prevention/;
+  await assert.rejects(CreateUploadUrl(DefaultRequest), refusal);
+  await assert.rejects(WriteFile(DefaultRequest, Buffer.from(Body)), refusal);
+  const { resourceKey } = await WriteFile(
+    DefaultRequest,
+    Buffer.from(Body),
+    undefined,
+    PrivateStorage,
+  );
+  assert.equal(await FileExists(resourceKey, PrivateStorage), true);
+});
+
+void test("files stored in the main bucket stay usable when it can become public", async (context) => {
+  const { attachmentPrivateBucket: _, ...oneBucket } = backend.config.default;
+  context.after(() => construct(backend.config));
+  for (const storage of [backend.config.default, oneBucket]) {
+    destroy();
+    await construct({ default: storage });
+    const stored = { bucket: PublicBucket, key: "__staging__/reports/q1.txt" };
+    await getStorage().client.create(stored, Buffer.from(Body), {});
+    const { resourceKey } = await PromoteFile(stored.key);
+    const { url, expiresAt } = await CreateReadUrl(resourceKey);
+    assert.ok(expiresAt);
+    assert.equal(await (await fetch(url)).text(), Body);
+    assert.equal(await text((await ReadFile(resourceKey)).body), Body);
+    await DeleteFile(resourceKey);
+    assert.equal(await FileExists(resourceKey), false);
+  }
 });
 
 void test("named storages use their own bucket and visibility", async () => {
