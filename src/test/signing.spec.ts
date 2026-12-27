@@ -136,6 +136,21 @@ void test("an upload URL accepts only the declared type and size", async () => {
   assert.equal(retyped.status, 403);
 });
 
+void test("an upload URL accepts a type with extra whitespace", async () => {
+  for (const mimetype of ["text/plain;  charset=utf-8", "text/plain;\tq=1 "]) {
+    const { uploadUrl, headers } = await CreateUploadUrl({
+      ...Request,
+      mimetype,
+    });
+    const answer = await fetch(uploadUrl, {
+      method: "PUT",
+      headers,
+      body: Body,
+    });
+    assert.equal(answer.status, 200);
+  }
+});
+
 void test("an upload cannot claim to be promoted", async () => {
   const { uploadUrl, headers } = await CreateUploadUrl({
     ...Request,

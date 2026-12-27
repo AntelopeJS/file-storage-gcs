@@ -31,6 +31,10 @@ export function encodeKey(key: string): string {
   return key.split("/").map(encodeSegment).join("/");
 }
 
+function canonicalValue(value: string): string {
+  return value.trim().replace(/\s+/g, " ");
+}
+
 function compareNames([left]: string[], [right]: string[]): number {
   return (left ?? "") < (right ?? "") ? -1 : 1;
 }
@@ -54,7 +58,7 @@ export async function signUrl(
   const timestamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
   const scope = `${timestamp.slice(0, DateLength)}/auto/storage/goog4_request`;
   const headers = Object.entries(request.headers)
-    .map(([name, value]) => [name.toLowerCase(), value])
+    .map(([name, value]) => [name.toLowerCase(), canonicalValue(value)])
     .concat([["host", new URL(origin).host]])
     .sort(compareNames);
   const signedHeaders = headers.map(([name]) => name).join(";");
