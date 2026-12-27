@@ -31,6 +31,10 @@ export function encodeKey(key: string): string {
   return key.split("/").map(encodeSegment).join("/");
 }
 
+function canonicalValue(value: string): string {
+  return value.trim().replace(/\s+/g, " ");
+}
+
 function compareNames([left]: string[], [right]: string[]): number {
   return (left ?? "") < (right ?? "") ? -1 : 1;
 }
@@ -40,21 +44,26 @@ function compareNames([left]: string[], [right]: string[]): number {
  *
  * @see https://cloud.google.com/storage/docs/authentication/canonical-requests
  * @see https://cloud.google.com/storage/docs/authentication/signatures
- * @throws RangeError when the lifetime exceeds the 7 days Cloud Storage allows
+ * @throws RangeError when the lifetime is not a whole number of seconds from 1
+ * to the 7 days Cloud Storage allows
  */
 export async function signUrl(
   request: SignedRequest,
   signer: Signer,
 ): Promise<string> {
   const { method, origin, path, expiresIn } = request;
-  if (expiresIn > MaxExpiration)
+  if (
+    !Number.isInteger(expiresIn) ||
+    expiresIn < 1 ||
+    expiresIn > MaxExpiration
+  )
     throw new RangeError(
-      `A signed URL lives at most ${MaxExpiration} seconds, not ${expiresIn}`,
+      `A signed URL lives a whole number of seconds from 1 to ${MaxExpiration}, not ${expiresIn}`,
     );
   const timestamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
   const scope = `${timestamp.slice(0, DateLength)}/auto/storage/goog4_request`;
   const headers = Object.entries(request.headers)
-    .map(([name, value]) => [name.toLowerCase(), value])
+    .map(([name, value]) => [name.toLowerCase(), canonicalValue(value)])
     .concat([["host", new URL(origin).host]])
     .sort(compareNames);
   const signedHeaders = headers.map(([name]) => name).join(";");

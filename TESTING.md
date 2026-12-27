@@ -17,8 +17,8 @@ Two environment variables point the conformance suite and `overwrite.spec.ts` at
    gcloud storage buckets create gs://<private-bucket> --uniform-bucket-level-access --public-access-prevention
    ```
 
-2. Give a service account the [permissions of the module](README.md#credentials) on both buckets, `storage.buckets.get` on the private one, and `iam.serviceAccounts.signBlob` on itself.
-3. Provide its [application default credentials](https://cloud.google.com/docs/authentication/application-default-credentials), such as a key file named by `GOOGLE_APPLICATION_CREDENTIALS`. The suite signs through the IAM API, even with a key file.
+2. Give a service account the [permissions of the module](README.md#credentials) on both buckets, and `storage.buckets.get` on the private one. Without a key file, it also needs `iam.serviceAccounts.signBlob` on itself.
+3. Provide its [application default credentials](https://cloud.google.com/docs/authentication/application-default-credentials), such as a key file named by `GOOGLE_APPLICATION_CREDENTIALS`. The suite signs with the private key of a key file, and through the IAM API with any other credentials.
 4. Run the tests:
 
    ```bash

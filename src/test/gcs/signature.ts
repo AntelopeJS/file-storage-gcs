@@ -71,7 +71,10 @@ function canonicalRequest(request: Received, signed: string[]): string {
     .join("&");
   const headers = [...signed]
     .sort()
-    .map((name) => `${name}:${(header(request, name) ?? "").trim()}\n`)
+    .map((name) => {
+      const value = (header(request, name) ?? "").trim();
+      return `${name}:${value.replace(/\s+/g, " ")}\n`;
+    })
     .join("");
   return [
     request.method,
