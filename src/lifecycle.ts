@@ -6,12 +6,16 @@ import type { JsonObject } from "./json";
 
 const DeleteAction = "Delete";
 const PreconditionFailed = 412;
+const StagingConditions = ["age", "matchesPrefix"];
 const MaxAttempts = 5;
 
 function isStagingRule(rule: JsonObject): boolean {
-  const prefixes = rule.object("condition")?.strings("matchesPrefix") ?? [];
+  const condition = rule.object("condition");
+  const prefixes = condition?.strings("matchesPrefix") ?? [];
+  const conditions = [...(condition?.fields.keys() ?? [])];
   return (
     rule.object("action")?.string("type") === DeleteAction &&
+    conditions.every((name) => StagingConditions.includes(name)) &&
     prefixes.length === 1 &&
     prefixes[0] === STAGING_PREFIX
   );
