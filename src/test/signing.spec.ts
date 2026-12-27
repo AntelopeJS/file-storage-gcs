@@ -211,8 +211,11 @@ void test("metadata and types that no header can hold are refused", async () => 
   }
 });
 
-void test("a lifetime above seven days is refused", async () => {
-  await assert.rejects(CreateReadUrl("a.txt", 604_801), RangeError);
+void test("only a lifetime that Cloud Storage accepts gets a URL", async () => {
+  for (const lifetime of [604_801, 0, -5, 90.5, NaN])
+    await assert.rejects(CreateReadUrl("a.txt", lifetime), RangeError);
+  for (const lifetime of [1, 604_800])
+    await assert.doesNotReject(CreateReadUrl("a.txt", lifetime));
 });
 
 void test("a storage opens only with a usable key", async () => {
