@@ -100,7 +100,8 @@ export class HttpClient {
       let bytesWhenEmpty: number | undefined;
       const watch = setInterval(() => {
         const { bytesRead } = response.socket;
-        if (response.readableLength > 0) bytesWhenEmpty = undefined;
+        if (response.complete) clearInterval(watch);
+        else if (response.readableLength > 0) bytesWhenEmpty = undefined;
         else if (bytesRead === bytesWhenEmpty)
           response.destroy(this.#timeoutError(request));
         else bytesWhenEmpty = bytesRead;

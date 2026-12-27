@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { text } from "node:stream/consumers";
 import { setTimeout as delay } from "node:timers/promises";
 import { after, afterEach, before, test } from "node:test";
 import {
@@ -165,6 +166,14 @@ void test("a reader slower than the timeout still gets the whole file", async ()
   });
   await once(body, "end");
   assert.equal(received, 64 * 65_536);
+});
+
+void test("an empty file can be read long after it was opened", async () => {
+  seed("empty.txt", bytes(Buffer.alloc(0)));
+  const { body, size } = await ReadFile("empty.txt");
+  await delay(RequestTimeoutSeconds * 1000 * 4);
+  assert.equal(await text(body), "");
+  assert.equal(size, 0);
 });
 
 void test("a compressed file is read as stored", async () => {
