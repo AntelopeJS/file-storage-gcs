@@ -7,7 +7,7 @@ import { StandInBucket } from "./gcs/objects";
 
 interface LifecycleRule {
   action: { type: string; storageClass?: string };
-  condition: { age: number; matchesPrefix: string[] };
+  condition: { age: number; matchesPrefix: string[]; matchesSuffix?: string[] };
 }
 
 const OwnRule = {
@@ -69,6 +69,23 @@ void test("replaces its former rule and keeps the others whole", async () => {
   publicBucketWith(OldStagingRule, OwnRule);
   await configure();
   assertRules(PublicBucket, OwnRule, StagingRule);
+});
+
+void test("keeps a narrower staging rule and still adds its own", async () => {
+  for (const age of [2, 9]) {
+    const narrower = {
+      action: { type: "Delete" },
+      condition: {
+        age,
+        matchesPrefix: ["__staging__/"],
+        matchesSuffix: [".tmp"],
+      },
+    };
+    publicBucketWith(narrower);
+    await configure();
+    assertRules(PublicBucket, narrower, StagingRule);
+    destroy();
+  }
 });
 
 void test("keeps a rule that another process adds meanwhile", async () => {

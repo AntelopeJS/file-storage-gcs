@@ -59,7 +59,7 @@ A signed read URL works until it expires, whoever holds it.
 
 ## Expiry of staged files
 
-`stagingExpirationDays` adds a lifecycle rule that deletes objects under `__staging__/` after that many days. The module replaces its own rule and keeps the others. When it cannot apply the rule, it logs a warning and starts. Google may take [up to 24 hours](https://cloud.google.com/storage/docs/lifecycle) to apply a change.
+`stagingExpirationDays` adds a lifecycle rule that deletes objects under `__staging__/` after that many days. The module replaces its own rule, the `Delete` rule whose only conditions are an age and that prefix, and keeps the others. When it cannot apply the rule, it logs a warning and starts. Google may take [up to 24 hours](https://cloud.google.com/storage/docs/lifecycle) to apply a change.
 
 Buckets have [soft delete](https://cloud.google.com/storage/docs/soft-delete) by default, so a deleted object is kept and billed for the retention period. That includes the source of each promotion. Consider turning it off on a bucket with many staged uploads.
 
