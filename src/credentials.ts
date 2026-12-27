@@ -134,6 +134,8 @@ export interface ApplicationDefaultOptions {
 /**
  * Uses the credentials of the environment, such as workload identity. Without
  * a private key at hand, URLs are signed by the `signBlob` method of the IAM API.
+ * The library shares one pending request between its callers, so a failure
+ * replaces its instance: later calls must not wait for a request that hangs.
  *
  * @see https://cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/signBlob
  */
@@ -141,15 +143,29 @@ export function applicationDefaultCredentials(
   options: ApplicationDefaultOptions,
   http: HttpClient,
 ): Credentials {
-  const auth = new GoogleAuth({
-    scopes: [CloudPlatformScope],
-    projectId: UnusedProject,
-  });
+  const openAuth = () =>
+    new GoogleAuth({
+      scopes: [CloudPlatformScope],
+      projectId: UnusedProject,
+    });
+  let auth = openAuth();
   let signer: Promise<Signer> | undefined;
+
+  async function ask<T>(
+    question: (source: GoogleAuth) => Promise<T>,
+  ): Promise<T> {
+    const asked = auth;
+    try {
+      return await within(options.timeout, question(asked));
+    } catch (error) {
+      if (auth === asked) auth = openAuth();
+      throw error;
+    }
+  }
 
   async function authorization(): Promise<Record<string, string>> {
     return Object.fromEntries(
-      await within(options.timeout, auth.getRequestHeaders()),
+      await ask((source) => source.getRequestHeaders()),
     );
   }
 
@@ -178,9 +194,8 @@ export function applicationDefaultCredentials(
   async function findSigner(): Promise<Signer> {
     if (options.signingServiceAccount)
       return remoteSigner(options.signingServiceAccount);
-    const { client_email: email, private_key: privateKey } = await within(
-      options.timeout,
-      auth.getCredentials(),
+    const { client_email: email, private_key: privateKey } = await ask(
+      (source) => source.getCredentials(),
     );
     if (!email)
       throw new Error(

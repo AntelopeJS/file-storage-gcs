@@ -3,11 +3,12 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, afterEach, before, test } from "node:test";
+import { after, afterEach, before, test, type TestContext } from "node:test";
 import { Storage } from "@google-cloud/storage";
 import {
   CreateReadUrl,
   CreateUploadUrl,
+  FileExists,
   GetFileMetadata,
   PromoteFile,
   type UploadRequest,
@@ -222,7 +223,7 @@ void test("workload identity signs through the IAM API", async () => {
   );
 });
 
-void test("federated credentials sign as the configured account", async (context) => {
+async function useFederatedCredentials(context: TestContext): Promise<void> {
   const { origin, identity } = backend.standIn;
   const folder = await mkdtemp(join(tmpdir(), "gcs-federation-"));
   context.after(() => rm(folder, { recursive: true }));
@@ -240,12 +241,26 @@ void test("federated credentials sign as the configured account", async (context
     }),
   );
   process.env[CredentialsFile] = file;
+}
+
+void test("federated credentials sign as the configured account", async (context) => {
+  await useFederatedCredentials(context);
   await withoutKey();
   await assert.rejects(CreateUploadUrl(Request), /signingServiceAccount/);
-  const { email } = identity.workloadAccount;
+  const { email } = backend.standIn.identity.workloadAccount;
   await withoutKey({ signingServiceAccount: email });
   await uploadAndRead();
   assert.equal(signingAccount((await CreateReadUrl("a.txt")).url), email);
+});
+
+void test("credentials work again after an exchange that never answered", async (context) => {
+  await useFederatedCredentials(context);
+  await withoutKey({ requestTimeout: 0.5 });
+  backend.standIn.fault = ({ path }) =>
+    path === "/v1/token" ? "hang" : undefined;
+  await assert.rejects(FileExists("absent"), /credentials gave no answer/);
+  backend.standIn.fault = () => undefined;
+  assert.equal(await FileExists("absent"), false);
 });
 
 void test("credentials that never answer end in a bounded time", async () => {
