@@ -22,6 +22,7 @@ import {
 import {
   CreateOnlyHeaders,
   type GcsClient,
+  isMissingObject,
   type ObjectAddress,
 } from "../../client";
 import { hasStatus, HttpError } from "../../http";
@@ -35,7 +36,6 @@ import {
 import { assertPrivateBucket } from "./private-bucket";
 import { promote, unpromotedMetadata } from "./promotion";
 
-const NotFound = 404;
 const PreconditionFailed = 412;
 const DefaultMimetype = "application/octet-stream";
 const PathTrimRegex = /^\/|\/$/g;
@@ -317,12 +317,14 @@ export namespace internal {
     if (sourceKey === destKey) return;
     const { client, bucket } = await locate(sourceKey, storage);
     const destination = await locate(destKey, storage);
-    if (bucket !== destination.bucket)
+    if (bucket !== destination.bucket) {
+      if (!(await client.find({ bucket, key: sourceKey }))) return;
       throw new Error("Cannot move a file across visibility boundaries");
+    }
     try {
       await client.rewrite({ bucket, sourceKey, destinationKey: destKey });
     } catch (error) {
-      if (hasStatus(error, NotFound)) return;
+      if (isMissingObject(error)) return;
       throw error;
     }
     await client.remove({ bucket, key: sourceKey });

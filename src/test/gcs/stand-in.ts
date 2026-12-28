@@ -44,9 +44,15 @@ const XmlRoute = /^\/(?<bucket>[^/]+)\/(?<key>.+)$/;
  * What goes wrong with a request, to test the module against it. `hang` never
  * answers. `reset` closes the connection before the request takes effect, and
  * `lose-answer` after it did. `stall` stops in the middle of the body. A number
- * refuses with that status.
+ * refuses with that status, and an answer is sent as it is.
  */
-export type Fault = "hang" | "reset" | "lose-answer" | "stall" | number;
+export type Fault =
+  | "hang"
+  | "reset"
+  | "lose-answer"
+  | "stall"
+  | number
+  | Answer;
 
 export interface StandInOptions {
   /** Milliseconds before each answer, as a network round trip would take. */
@@ -190,6 +196,7 @@ export class GcsStandIn {
     const fault = this.fault(request);
     if (fault === "hang") return;
     if (fault === "reset") return void response.destroy();
+    if (isAnswer(fault)) return sendAnswer(response, fault, () => {});
     const answer = this.#answer(request, fault);
     if (fault === "lose-answer") return void response.destroy();
     const isStalled = fault === "stall";
@@ -332,6 +339,10 @@ function isBound(
   address: ReturnType<Server["address"]>,
 ): address is AddressInfo {
   return typeof address === "object" && address !== null;
+}
+
+function isAnswer(fault: Fault | undefined): fault is Answer {
+  return typeof fault === "object";
 }
 
 function firstChunk(answer: Answer): Answer {

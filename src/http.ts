@@ -28,7 +28,7 @@ export class HttpError extends Error {
     readonly status: number,
     /** 1 for the first try; above 1, an earlier try may have taken effect. */
     readonly attempt: number,
-    body: string,
+    readonly body: string,
   ) {
     super(
       `${request.method} ${request.origin}${request.path} answered ${status}: ${body.slice(0, ErrorBodyLimit)}`,

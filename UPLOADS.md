@@ -45,7 +45,7 @@ A file is private when its upload requests `visibility: "private"`, or when it s
 | Requests `visibility: "private"`                   | `attachmentPrivateBucket`, under `__visibility__/private/` | Throws.                                |
 | Sets no visibility, and the default is `"private"` | `attachmentPrivateBucket`, under `__visibility__/private/` | `bucket`, under a key without a prefix |
 
-The file stays in its bucket through staging and promotion. `MoveFile` throws when the source and the destination belong to different buckets.
+The file stays in its bucket through staging and promotion. `MoveFile` throws when the source and the destination belong to different buckets, unless the source does not exist: then it does nothing.
 
 Before it first stores a private file in a bucket, the module checks that [public access prevention](https://cloud.google.com/storage/docs/public-access-prevention) is `enforced` on that bucket. It checks each bucket once per process, and `attachmentPrivateBucket` before reads too. The value `inherited` is refused, even when an organization policy enforces the prevention, because the bucket does not report that policy. Enforce it on the bucket itself:
 
@@ -101,5 +101,7 @@ The browser sets `Content-Length` itself.
 ## Slow and failing requests
 
 One try of a request takes `requestTimeout` seconds at most, plus one second for each 256 KiB it uploads. The module tries again after a network error, a timeout, or a 408, 429, or 5xx answer, as Google [recommends](https://cloud.google.com/storage/docs/retry-strategy). After three tries, it throws the last error.
+
+A call that reaches a bucket that does not exist throws the 404 of Cloud Storage. It never reports a missing file. Signing a URL reaches no bucket, so it does not notice.
 
 The body that `ReadFile` returns fails when nothing arrives for one to two timeouts while the reader waits. A slow reader may take any time.
