@@ -6,6 +6,7 @@ import {
   CreateUploadUrl,
   DeleteFile,
   FileExists,
+  MoveFile,
   PromoteFile,
   ReadFile,
   WriteFile,
@@ -158,6 +159,20 @@ void test("files stored in the main bucket stay usable when it can become public
     await DeleteFile(resourceKey);
     assert.equal(await FileExists(resourceKey), false);
   }
+});
+
+void test("a move across buckets is refused, unless there is nothing to move", async () => {
+  const { resourceKey } = await WriteFile(Request, Buffer.from(Body));
+  await assert.rejects(
+    MoveFile(resourceKey, "public.txt"),
+    /across visibility boundaries/,
+  );
+  assert.equal(await FileExists(resourceKey), true);
+  await DeleteFile(resourceKey);
+  await MoveFile(resourceKey, "public.txt");
+  await MoveFile("absent.txt", resourceKey);
+  assert.equal(await FileExists(resourceKey), false);
+  assert.equal(await FileExists("public.txt"), false);
 });
 
 void test("named storages use their own bucket and visibility", async () => {

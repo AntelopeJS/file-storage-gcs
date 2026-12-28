@@ -45,7 +45,7 @@ A file is private when its upload requests `visibility: "private"`, or when it s
 | Requests `visibility: "private"`                   | `attachmentPrivateBucket`, under `__visibility__/private/` | Throws.                                |
 | Sets no visibility, and the default is `"private"` | `attachmentPrivateBucket`, under `__visibility__/private/` | `bucket`, under a key without a prefix |
 
-The file stays in its bucket through staging and promotion. `MoveFile` throws when the source and the destination belong to different buckets.
+The file stays in its bucket through staging and promotion. `MoveFile` throws when the source and the destination belong to different buckets, unless the source does not exist: then it does nothing.
 
 Before it first stores a private file in a bucket, the module checks that [public access prevention](https://cloud.google.com/storage/docs/public-access-prevention) is `enforced` on that bucket. It checks each bucket once per process, and `attachmentPrivateBucket` before reads too. The value `inherited` is refused, even when an organization policy enforces the prevention, because the bucket does not report that policy. Enforce it on the bucket itself:
 

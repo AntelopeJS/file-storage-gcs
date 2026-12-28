@@ -317,8 +317,10 @@ export namespace internal {
     if (sourceKey === destKey) return;
     const { client, bucket } = await locate(sourceKey, storage);
     const destination = await locate(destKey, storage);
-    if (bucket !== destination.bucket)
+    if (bucket !== destination.bucket) {
+      if (!(await client.find({ bucket, key: sourceKey }))) return;
       throw new Error("Cannot move a file across visibility boundaries");
+    }
     try {
       await client.rewrite({ bucket, sourceKey, destinationKey: destKey });
     } catch (error) {
