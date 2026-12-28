@@ -102,4 +102,6 @@ The browser sets `Content-Length` itself.
 
 One try of a request takes `requestTimeout` seconds at most, plus one second for each 256 KiB it uploads. The module tries again after a network error, a timeout, or a 408, 429, or 5xx answer, as Google [recommends](https://cloud.google.com/storage/docs/retry-strategy). After three tries, it throws the last error.
 
+A call that reaches a bucket that does not exist throws the 404 of Cloud Storage. It never reports a missing file. Signing a URL reaches no bucket, so it does not notice.
+
 The body that `ReadFile` returns fails when nothing arrives for one to two timeouts while the reader waits. A slow reader may take any time.

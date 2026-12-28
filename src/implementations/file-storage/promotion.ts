@@ -4,13 +4,16 @@ import {
   FileNotFoundError,
 } from "@antelopejs/interface-file-storage";
 
-import type { GcsClient, ObjectProperties, StoredObject } from "../../client";
-import { hasStatus } from "../../http";
+import {
+  type GcsClient,
+  isMissingObject,
+  type ObjectProperties,
+  type StoredObject,
+} from "../../client";
 
 const OriginPrefix = "antelope-promotion-";
 const OriginKey = `${OriginPrefix}origin`;
 const UnpromotedOrigin = "unpromoted";
-const NotFound = 404;
 
 export interface PromotionTarget {
   client: GcsClient;
@@ -91,7 +94,7 @@ async function publish(target: PromotionTarget): Promise<void> {
     if (!hasOrigin(published, target) || published.size !== source.size)
       throw new Error(`Promotion to ${destinationKey} could not be verified`);
   } catch (error) {
-    if (hasStatus(error, NotFound)) throw new FileNotFoundError(sourceKey);
+    if (isMissingObject(error)) throw new FileNotFoundError(sourceKey);
     throw error;
   }
 }

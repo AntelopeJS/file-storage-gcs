@@ -6,6 +6,8 @@ import { JsonObject } from "./json";
 import { encodeKey, encodeSegment, signUrl } from "./signed-url";
 
 const NotFound = 404;
+const MissingBucket =
+  /(?:^|"message":\s*")The specified bucket does not exist\./;
 const JsonHeaders = { "Content-Type": "application/json" };
 
 const NoLiveObject = "0";
@@ -94,11 +96,21 @@ function xmlPath({ bucket, key }: ObjectAddress): string {
   return `/${encodeSegment(bucket)}/${encodeKey(key)}`;
 }
 
+/**
+ * Whether an answer says that the object is missing. A missing bucket gets a 404
+ * too, which only its message tells apart.
+ *
+ * @see https://cloud.google.com/storage/docs/xml-api/reference-status
+ */
+export function isMissingObject(error: unknown): boolean {
+  return hasStatus(error, NotFound) && !MissingBucket.test(error.body);
+}
+
 async function unlessMissing<T>(work: Promise<T>): Promise<T | undefined> {
   try {
     return await work;
   } catch (error) {
-    if (hasStatus(error, NotFound)) return undefined;
+    if (isMissingObject(error)) return undefined;
     throw error;
   }
 }

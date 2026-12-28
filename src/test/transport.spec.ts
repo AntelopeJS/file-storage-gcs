@@ -4,8 +4,10 @@ import { text } from "node:stream/consumers";
 import { setTimeout as delay } from "node:timers/promises";
 import { after, afterEach, before, test } from "node:test";
 import {
+  DeleteFile,
   FileExists,
   GetFileMetadata,
+  MoveFile,
   PromoteFile,
   ReadFile,
   WriteFile,
@@ -13,6 +15,7 @@ import {
 
 import { construct, destroy } from "../index";
 import { openStandIn, PublicBucket } from "./backend";
+import { jsonAnswer } from "./gcs/exchange";
 import { bytes, type Content, repeated } from "./gcs/objects";
 
 const Mebibyte = 1024 * 1024;
@@ -105,6 +108,27 @@ void test("a refusal is not retried", async () => {
   const seen = backend.standIn.requests.length;
   await assert.rejects(FileExists("forbidden"), /answered 403/);
   assert.equal(backend.standIn.requests.length - seen, 1);
+});
+
+void test("a missing bucket is an error, not a missing file", async () => {
+  const message = "The specified bucket does not exist.";
+  const errors = [{ message, domain: "global", reason: "notFound" }];
+  const text = JSON.stringify({ error: { code: 404, message, errors } });
+  backend.standIn.fault = ({ path, parameters }) => {
+    if (path === "/token") return undefined;
+    return parameters.get("alt") === "media"
+      ? { status: 404, headers: { "Content-Type": "text/html" }, text: message }
+      : jsonAnswer(text, 404);
+  };
+  for (const call of [
+    () => FileExists("a.txt"),
+    () => ReadFile("a.txt"),
+    () => GetFileMetadata("a.txt"),
+    () => DeleteFile("a.txt"),
+    () => MoveFile("a.txt", "b.txt"),
+    () => PromoteFile("__staging__/a.txt"),
+  ])
+    await assert.rejects(call, /answered 404: .*bucket does not exist/s);
 });
 
 void test("a call recovers from a passing failure", async () => {

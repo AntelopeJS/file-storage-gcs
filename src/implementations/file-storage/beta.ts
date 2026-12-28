@@ -22,6 +22,7 @@ import {
 import {
   CreateOnlyHeaders,
   type GcsClient,
+  isMissingObject,
   type ObjectAddress,
 } from "../../client";
 import { hasStatus, HttpError } from "../../http";
@@ -35,7 +36,6 @@ import {
 import { assertPrivateBucket } from "./private-bucket";
 import { promote, unpromotedMetadata } from "./promotion";
 
-const NotFound = 404;
 const PreconditionFailed = 412;
 const DefaultMimetype = "application/octet-stream";
 const PathTrimRegex = /^\/|\/$/g;
@@ -322,7 +322,7 @@ export namespace internal {
     try {
       await client.rewrite({ bucket, sourceKey, destinationKey: destKey });
     } catch (error) {
-      if (hasStatus(error, NotFound)) return;
+      if (isMissingObject(error)) return;
       throw error;
     }
     await client.remove({ bucket, key: sourceKey });
