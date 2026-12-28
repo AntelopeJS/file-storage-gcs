@@ -38,7 +38,7 @@ A rewrite inside one bucket completes in one call, unless the default storage cl
 
 ## Private files
 
-A file is private when its upload requests `visibility: "private"`, or when it sets no visibility and the storage has `defaultVisibility: "private"`. The configuration decides where it goes:
+A file is private when its upload requests `visibility: "private"`, or when it sets no visibility and the storage has `defaultVisibility: "private"`. The `path` never decides: an upload throws when its path makes the key name the other visibility. The configuration decides where it goes:
 
 | Upload                                             | With `attachmentPrivateBucket`                             | Without it                             |
 | -------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------- |

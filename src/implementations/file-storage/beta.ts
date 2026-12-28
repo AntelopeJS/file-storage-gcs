@@ -104,22 +104,26 @@ async function locate(key: string, storage?: string): Promise<LocatedObject> {
  * Picks the key and the bucket of a new file. The key of a private file names
  * its visibility when the storage has a private bucket, so a stored key without
  * one always means the main bucket.
+ *
+ * @throws Error when the path of the request makes the key name another visibility
  */
 async function allocate(
   request: UploadRequest,
   storage?: string,
 ): Promise<LocatedObject> {
   const { config } = getStorage(storage);
-  const isPrivate =
-    (request.visibility ?? config.defaultVisibility) === "private";
+  const requested = request.visibility ?? config.defaultVisibility;
+  const isPrivate = requested === "private";
   const visibility =
     isPrivate && config.attachmentPrivateBucket
       ? "private"
       : request.visibility;
-  const target = await locate(
-    generateResourceKey(request, visibility),
-    storage,
-  );
+  const key = generateResourceKey(request, visibility);
+  if (visibilityForKey(key, config) !== requested)
+    throw new Error(
+      `Path '${request.path}' names a visibility other than '${requested}': set visibility instead`,
+    );
+  const target = await locate(key, storage);
   if (isPrivate) await assertPrivateBucket(target.client, target.bucket);
   return target;
 }
