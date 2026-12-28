@@ -142,6 +142,42 @@ void test("a storage with one bucket takes files private by default only while i
   assert.equal(await FileExists(resourceKey, PrivateStorage), true);
 });
 
+void test("a path cannot change the visibility of a file", async (context) => {
+  const { attachmentPrivateBucket: _, ...storage } = backend.config.default;
+  const { origin } = backend.standIn;
+  const publicUrl = `${origin}/${PrivateBucket}`;
+  context.after(() => construct(backend.config));
+  destroy();
+  await construct({
+    default: { ...storage, publicUrl, bucket: PrivateBucket },
+    storages: { ...backend.config.storages },
+  });
+  const refusal = /names a visibility other than '(?:private|public)'/;
+  for (const [visibility, name] of [
+    ["public", undefined],
+    ["private", PublicStorage],
+  ] as const)
+    for (const path of [
+      `__visibility__/${visibility}`,
+      `/__visibility__/${visibility}/a/`,
+    ]) {
+      const request = { ...DefaultRequest, path };
+      await assert.rejects(CreateUploadUrl(request, undefined, name), refusal);
+      await assert.rejects(
+        WriteFile(request, Buffer.from(Body), undefined, name),
+        refusal,
+      );
+    }
+  const { resourceKey } = await WriteFile(
+    { ...Request, path: "__visibility__/public" },
+    Buffer.from(Body),
+    undefined,
+    PublicStorage,
+  );
+  const read = await CreateReadUrl(resourceKey, undefined, PublicStorage);
+  assert.ok(read.expiresAt);
+});
+
 void test("files stored in the main bucket stay usable when it can become public", async (context) => {
   const { attachmentPrivateBucket: _, ...oneBucket } = backend.config.default;
   context.after(() => construct(backend.config));
