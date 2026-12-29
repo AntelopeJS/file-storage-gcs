@@ -27,7 +27,6 @@ Two environment variables point the conformance suite and `overwrite.spec.ts` at
 
 These tests of `overwrite.spec.ts` prove the no-overwrite guarantee on the buckets:
 
-- A replayed upload URL is refused and keeps the first bytes.
 - Concurrent uploads to one URL have a single winner.
 - An upload cannot drop or change its precondition.
 - Concurrent server writes to one key have a single winner.

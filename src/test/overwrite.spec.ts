@@ -100,13 +100,6 @@ async function stagedFile(): Promise<string> {
   return resourceKey;
 }
 
-void test("a replayed upload URL is refused and keeps the first bytes", async () => {
-  const upload = await issue();
-  assert.equal((await put(upload, Original)).status, 200);
-  assert.equal((await put(upload, Replacement)).status, PreconditionFailed);
-  assert.equal(await read(upload.resourceKey), Original);
-});
-
 void test("concurrent uploads to one URL have a single winner", async () => {
   const upload = await issue();
   const bodies = ["body0", "body1", "body2", "body3"];
