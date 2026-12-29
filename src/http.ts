@@ -157,13 +157,13 @@ export class HttpClient {
           method,
           path,
           agent: this.#plain,
-          ...withHeaders(headers),
+          headers,
         })
       : https.request(origin, {
           method,
           path,
           agent: this.#secure,
-          ...withHeaders(headers),
+          headers,
         });
   }
 
@@ -177,8 +177,4 @@ export class HttpClient {
       `${method} ${origin}${path} timed out: no answer for ${this.#timeout / MillisecondsPerSecond} seconds`,
     );
   }
-}
-
-function withHeaders(headers: HttpRequest["headers"]): http.RequestOptions {
-  return headers ? { headers } : {};
 }

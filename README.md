@@ -176,7 +176,7 @@ pnpm knip
 pnpm test           # build, the shared conformance suite, then the module's own tests
 ```
 
-[TESTING.md](TESTING.md) describes the stand-in, the run on a real account and the benchmark. Read the [contribution guidelines](CONTRIBUTING.md) before opening a pull request.
+[TESTING.md](TESTING.md) describes the stand-in, the run on a real account and the benchmark. Read the [contribution guidelines](https://github.com/AntelopeJS/.github/blob/main/CONTRIBUTING.md) before opening a pull request.
 
 ## Part of AntelopeJS
 
