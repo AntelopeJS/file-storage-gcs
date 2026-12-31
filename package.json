@@ -51,7 +51,7 @@
   },
   "dependencies": {
     "@antelopejs/interface-core": "~0.5.1",
-    "@antelopejs/interface-file-storage": "~0.1.8",
+    "@antelopejs/interface-file-storage": "~0.2.0",
     "google-auth-library": "^11.4.1"
   },
   "devDependencies": {
