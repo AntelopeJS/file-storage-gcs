@@ -12,8 +12,8 @@ importers:
         specifier: ~0.5.1
         version: 0.5.5
       '@antelopejs/interface-file-storage':
-        specifier: ~0.1.8
-        version: 0.1.11(@antelopejs/interface-core@0.5.5)
+        specifier: ~0.2.0
+        version: 0.2.0(@antelopejs/interface-core@0.5.5)
       google-auth-library:
         specifier: ^11.4.1
         version: 11.4.1
@@ -79,8 +79,9 @@ packages:
   '@antelopejs/interface-core@0.5.5':
     resolution: {integrity: sha512-khzVzBLunqGrLZh9A76NEq5kkUKcCbdvvknd8n2aBuTCaoYOLmUCAOegEchUHom705Fpq+I77WAI6wuJLBbDFg==}
 
-  '@antelopejs/interface-file-storage@0.1.11':
-    resolution: {integrity: sha512-ejVGj46YaxGiLvH1x+dauIHx3abD90cD+V/u+RiZE4bPLsiYEEldOblsl4Fu7D8bvpJFyF7HyedwQAX31tceFQ==}
+  '@antelopejs/interface-file-storage@0.2.0':
+    resolution: {integrity: sha512-HQLXl+f7R9DtwIm2vDt9hhXhjZwgtMVcBkm9ZwrCNepT3OCNZXkBmCcLq+C9xdbhTiFA97z/rXOPR+99vQwNLg==}
+    engines: {node: '>=24'}
     peerDependencies:
       '@antelopejs/interface-core': ~0.5.1
 
@@ -2555,7 +2556,7 @@ snapshots:
     dependencies:
       reflect-metadata: 0.2.2
 
-  '@antelopejs/interface-file-storage@0.1.11(@antelopejs/interface-core@0.5.5)':
+  '@antelopejs/interface-file-storage@0.2.0(@antelopejs/interface-core@0.5.5)':
     dependencies:
       '@antelopejs/interface-core': 0.5.5
 
